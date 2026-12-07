@@ -39,8 +39,9 @@ EXPOSE 6080
 # La JVM lit la mémoire allouée au conteneur et en utilise au plus 75 % pour le tas.
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75"
 
-# Le conteneur est « sain » quand l'API répond (wget est fourni par BusyBox dans Alpine).
+# Le conteneur est « sain » quand Actuator répond UP (wget est fourni par BusyBox dans Alpine).
+# /actuator/health est public : les routes /api exigent un jeton depuis la branche secure.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
-  CMD wget -q -O /dev/null http://localhost:6080/api/products/1 || exit 1
+  CMD wget -q -O /dev/null http://localhost:6080/actuator/health || exit 1
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

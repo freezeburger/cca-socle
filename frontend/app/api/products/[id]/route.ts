@@ -1,7 +1,6 @@
-import { revalidateTag } from "next/cache";
 import type { NextRequest } from "next/server";
 import { deleteProduct, getProduct, updateProduct } from "@/lib/api-client";
-import { parseProductId, productTag, PRODUCTS_TAG } from "@/features/products/search-params";
+import { parseProductId } from "@/features/products/search-params";
 import { errorResponse, invalidBody, productPayloadSchema } from "../bff";
 
 /**
@@ -14,12 +13,6 @@ type Context = RouteContext<"/api/products/[id]">;
 
 const notFound = () =>
   Response.json({ title: "Produit introuvable" }, { status: 404, headers: { "Content-Type": "application/problem+json" } });
-
-/** Après une écriture : la fiche et toutes les listes sont périmées. */
-function invalidate(id: number) {
-  revalidateTag(productTag(id), { expire: 0 });
-  revalidateTag(PRODUCTS_TAG, { expire: 0 });
-}
 
 export async function GET(_request: NextRequest, ctx: Context) {
   const id = parseProductId((await ctx.params).id);
@@ -38,7 +31,6 @@ export async function PUT(request: NextRequest, ctx: Context) {
   if (!payload.success) return invalidBody();
   try {
     const product = await updateProduct(id, payload.data);
-    invalidate(id);
     return Response.json(product);
   } catch (error) {
     return errorResponse(error);
@@ -50,7 +42,6 @@ export async function DELETE(_request: NextRequest, ctx: Context) {
   if (id === null) return notFound();
   try {
     await deleteProduct(id);
-    invalidate(id);
     return new Response(null, { status: 204 });
   } catch (error) {
     return errorResponse(error);

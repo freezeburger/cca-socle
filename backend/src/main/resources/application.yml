@@ -22,6 +22,30 @@ spring:
   h2:
     console:
       enabled: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Émetteur attendu dans le champ `iss` du jeton : l'adresse PUBLIQUE de Keycloak, celle
+          # que voit le navigateur. Un jeton émis par un autre serveur est refusé.
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:6090/realms/atelier}
+          # Où télécharger les clés publiques qui vérifient la signature. En Docker, c'est
+          # l'adresse INTERNE (keycloak:6090) : depuis un conteneur, localhost désigne le conteneur
+          # lui-même. Indiquer jwk-set-uri évite aussi tout appel à Keycloak au démarrage.
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:6090/realms/atelier/protocol/openid-connect/certs}
+          # Destinataire attendu (`aud`) : un jeton émis pour une autre application est refusé,
+          # même s'il vient du bon Keycloak.
+          audiences: atelier-api
+
+# Actuator : seul le point de santé est exposé, sans détail (pas d'information sur l'infrastructure).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
 
 ---
 # Profil de développement : console H2 sur http://localhost:6080/h2-console

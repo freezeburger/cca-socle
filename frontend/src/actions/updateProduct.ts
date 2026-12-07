@@ -1,10 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { updateTag } from "next/cache";
 import { updateProduct as updateProductApi } from "@/lib/api-client";
 import { readProductForm, type ProductFormState } from "@/features/products/product-form";
-import { productTag, PRODUCTS_TAG } from "@/features/products/search-params";
+import { requireEditor } from "@/lib/auth/guards";
 import { saveProduct } from "./save-product";
 
 /**
@@ -14,22 +13,19 @@ import { saveProduct } from "./save-product";
  * `updateProduct.bind(null, product.id)`. Next.js le chiffre dans la requête, l'utilisateur
  * ne peut donc pas le remplacer par un autre en modifiant le HTML.
  *
- * Attention : chiffré ne veut pas dire autorisé. En branche secure, on vérifiera aussi que
- * l'utilisateur a le droit de modifier (rôle), ici et dans l'API.
+ * Attention : chiffré ne veut pas dire autorisé. Le rôle est donc vérifié ici
+ * (`requireEditor`), puis à nouveau par l'API.
  */
 export async function updateProduct(
   id: number,
   _previous: ProductFormState,
   formData: FormData,
 ): Promise<ProductFormState> {
+  await requireEditor(`/products/${id}/edit`, `/products/${id}`);
   const values = readProductForm(formData);
   const result = await saveProduct(values, (data) => updateProductApi(id, data));
   if ("failure" in result) return result.failure;
 
-  // Deux caches concernés : la fiche de CE produit, et toutes les listes (titre ou prix
-  // ont pu changer, donc l'ordre et le contenu des résultats aussi).
-  updateTag(productTag(id));
-  updateTag(PRODUCTS_TAG);
-
+  // Pas de cache à invalider en branche secure (pages rendues à chaque requête).
   redirect(`/products/${id}?saved=1`);
 }

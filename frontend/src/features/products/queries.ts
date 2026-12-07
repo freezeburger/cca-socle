@@ -1,53 +1,41 @@
 import "server-only";
 
-import { cacheLife, cacheTag } from "next/cache";
+import { cache } from "react";
 import { ApiError, getProduct, searchProducts } from "@/lib/api-client";
 import type { Product } from "@/types";
-import { productTag, PRODUCTS_TAG, type ProductSearch } from "./search-params";
+import type { ProductSearch } from "./search-params";
 
 /**
- * Lectures de produits MISES EN CACHE côté serveur (directive "use cache").
+ * Lectures de produits, côté serveur.
  *
- * Pourquoi un cache ?
- * Sans cache, chaque affichage de la liste ou d'une fiche interrogerait l'API Spring Boot.
- * Avec "use cache", le résultat est conservé et réutilisé pour tous les visiteurs :
+ * Branche secure : PLUS DE "use cache". Pourquoi ?
+ * - Chaque appel porte désormais le jeton de l'utilisateur. Un cache partagé ("use cache") ne
+ *   peut pas lire la session, et servir à tous une réponse obtenue avec les droits d'un seul
+ *   utilisateur est une fuite de données classique (pas ici, le catalogue est le même pour tous,
+ *   mais rien ne le garantit pour la prochaine route ajoutée).
+ * - Les pages produits deviennent donc dynamiques : rendues à chaque requête, pour
+ *   l'utilisateur qui la fait. C'est le prix normal de l'authentification ; la coquille
+ *   statique (en-tête, menu) reste prérendue.
+ * Comparer avec ce même fichier en branche minimalist (`git diff minimalist secure -- …`).
  *
- * - `cacheLife("minutes")` : durée de vie (rafraîchi en arrière-plan après ~1 minute, voir le
- *   tableau des profils dans la documentation Next.js) ;
- * - `cacheTag(...)` : étiquette permettant d'invalider le cache À LA DEMANDE. Après une
- *   modification, la Server Action appelle `updateTag(...)` : la donnée est relue
- *   immédiatement, sans attendre l'expiration.
- *
- * C'est l'équivalent, dans le modèle Cache Components de Next.js 16, de l'ISR
- * (« Incremental Static Regeneration ») et de `revalidate` des versions précédentes.
- *
- * Les arguments font partie de la clé de cache : `searchProductsCached({ q: "crème" })` et
- * `searchProductsCached({ q: "mascara" })` sont deux entrées distinctes.
+ * `cache()` de React, lui, ne vit que le temps d'UNE requête : `generateMetadata` et la page
+ * demandent le même produit, l'API n'est appelée qu'une fois.
  */
 
-/** Recherche (maquette 02). Étiquette commune « products » : toute modification l'invalide. */
-export async function searchProductsCached(search: ProductSearch): Promise<Product[]> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(PRODUCTS_TAG);
+export function searchProductsForUser(search: ProductSearch): Promise<Product[]> {
   return searchProducts({ q: search.q || undefined, sort: search.sort === "relevance" ? undefined : search.sort });
 }
 
 /**
- * Détail d'un produit (maquette 03), ou `null` s'il n'existe pas.
- *
- * Le 404 est traduit en `null` plutôt qu'en exception : la page décide alors d'afficher
- * « Produit introuvable » (`notFound()`). Les autres erreurs (backend arrêté, 500) remontent
- * jusqu'au `error.tsx` le plus proche.
+ * Détail d'un produit, ou `null` s'il n'existe pas.
+ * Le 404 devient `null` (la page affiche « Produit introuvable ») ; les autres erreurs
+ * (401, backend arrêté…) remontent jusqu'au `error.tsx` le plus proche.
  */
-export async function getProductCached(id: number): Promise<Product | null> {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag(PRODUCTS_TAG, productTag(id));
+export const getProductForUser = cache(async (id: number): Promise<Product | null> => {
   try {
     return await getProduct(id);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
-}
+});

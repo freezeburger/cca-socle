@@ -8,6 +8,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static fr.atelier.socle.security.TestJwts.editor;
+import static fr.atelier.socle.security.TestJwts.viewer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasSize;
@@ -23,6 +25,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@code @SpringBootTest} démarre toute l'application ; {@code @AutoConfigureMockMvc} fournit
  * {@link MockMvc}, qui envoie des requêtes HTTP simulées aux contrôleurs sans ouvrir de port
  * réseau : rapide, et proche de ce que reçoit réellement l'API.
+ * <p>
+ * Branche secure : chaque requête porte un jeton simulé ({@link fr.atelier.socle.security.TestJwts}) ;
+ * les règles d'accès elles-mêmes sont testées dans {@code ApiSecurityTests}.
  * <p>
  * Lancement : {@code ./mvnw test}.
  */
@@ -51,7 +56,7 @@ class ProductApiTests {
     /** Recherche (maquette 02) : filtre sur le texte et tri par prix. */
     @Test
     void searchFiltersAndSorts() throws Exception {
-        mvc.perform(get("/api/products").param("q", "mascara").param("sort", "price,asc"))
+        mvc.perform(get("/api/products").param("q", "mascara").param("sort", "price,asc").with(viewer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].title").value("Essence Mascara Lash Princess"));
     }
@@ -59,7 +64,7 @@ class ProductApiTests {
     /** Produit inexistant (maquette 03) : 404 au format Problem Details. */
     @Test
     void unknownProductReturnsProblemDetails404() throws Exception {
-        mvc.perform(get("/api/products/999"))
+        mvc.perform(get("/api/products/999").with(viewer()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.title").value("Produit introuvable"));
     }
@@ -67,7 +72,7 @@ class ProductApiTests {
     /** Règles de la maquette 04 : chaque champ invalide a son message dans {@code errors}. */
     @Test
     void invalidInputReturnsFieldErrors() throws Exception {
-        mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/products").with(editor()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"title":"  ab  ","description":"trop court","price":-4.9,"thumbnail":"http://x"}
                         """))
                 .andExpect(status().isBadRequest())
@@ -79,13 +84,13 @@ class ProductApiTests {
     /** Création : 201, en-tête Location, espaces superflus retirés avant enregistrement. */
     @Test
     void createReturns201WithLocation() throws Exception {
-        mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content("""
+        mvc.perform(post("/api/products").with(editor()).contentType(MediaType.APPLICATION_JSON).content("""
                         {"title":"  Crème mains réparatrice  ","description":"Nourrit et protège les mains très sèches.","price":9.5,"thumbnail":"https://cdn.example.com/creme.png"}
                         """))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/api/products/195")))
                 .andExpect(jsonPath("$.title").value("Crème mains réparatrice"));
-        mvc.perform(get("/api/products").param("q", "réparatrice"))
+        mvc.perform(get("/api/products").param("q", "réparatrice").with(viewer()))
                 .andExpect(jsonPath("$", hasSize(1)));
     }
 }

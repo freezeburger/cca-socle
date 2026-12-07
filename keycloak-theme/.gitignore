@@ -1,0 +1,5 @@
+node_modules
+dist
+dist_keycloak
+# Généré par le plugin Keycloakify à chaque build / démarrage
+src/kc.gen.tsx

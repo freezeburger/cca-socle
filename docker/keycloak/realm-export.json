@@ -1,0 +1,97 @@
+{
+  "realm": "atelier",
+  "displayName": "Atelier",
+  "displayNameHtml": "Atelier",
+  "enabled": true,
+
+  "loginTheme": "${KC_LOGIN_THEME:atelier}",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr"],
+  "defaultLocale": "fr",
+
+  "registrationAllowed": false,
+  "registrationEmailAsUsername": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": true,
+  "editUsernameAllowed": false,
+
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+
+  "accessTokenLifespan": 60,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "ssoSessionIdleTimeoutRememberMe": 604800,
+  "ssoSessionMaxLifespanRememberMe": 2592000,
+
+  "roles": {
+    "realm": [
+      { "name": "product-editor", "description": "Peut créer, modifier et supprimer des produits." }
+    ]
+  },
+
+  "clients": [
+    {
+      "clientId": "atelier-frontend",
+      "name": "Atelier — application Next.js",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KC_FRONTEND_CLIENT_SECRET:atelier-dev-secret-a-changer}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "rootUrl": "http://localhost:6030",
+      "redirectUris": ["http://localhost:6030/api/auth/callback/keycloak"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:6030/login"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience atelier-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "atelier-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+
+  "users": [
+    {
+      "username": "viewer@atelier.local",
+      "email": "viewer@atelier.local",
+      "emailVerified": true,
+      "firstName": "Valérie",
+      "lastName": "Lecture",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "viewer", "temporary": false }],
+      "realmRoles": ["default-roles-atelier"]
+    },
+    {
+      "username": "editor@atelier.local",
+      "email": "editor@atelier.local",
+      "emailVerified": true,
+      "firstName": "Édouard",
+      "lastName": "Édition",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "editor", "temporary": false }],
+      "realmRoles": ["default-roles-atelier", "product-editor"]
+    }
+  ]
+}

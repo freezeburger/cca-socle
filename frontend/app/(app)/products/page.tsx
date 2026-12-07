@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AppButton, AppPageHeader, AppStack, AppStateView, AppText } from "@/design-system";
-import { searchProductsCached } from "@/features/products/queries";
+import { searchProductsForUser } from "@/features/products/queries";
 import { parseProductSearch, type ProductSearch } from "@/features/products/search-params";
 import { ProductFilter } from "./ProductFilter";
 import { ProductTable } from "./ProductTable";
@@ -64,7 +64,7 @@ async function ProductResults({ search, simulateError }: { search: ProductSearch
   if (simulateError) {
     throw new Error("Panne simulée (paramètre simulateError=1).");
   }
-  const products = await searchProductsCached(search);
+  const products = await searchProductsForUser(search);
 
   return (
     <AppStack gap={1}>

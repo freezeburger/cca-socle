@@ -14,6 +14,12 @@ export interface AppPasswordFieldProps {
   error?: string;
   helperText?: string;
   autoComplete?: "current-password" | "new-password";
+  autoFocus?: boolean;
+  /**
+   * Prévenu quand le champ passe de vide à rempli (et inversement), pour activer un bouton.
+   * On transmet un booléen, jamais la saisie : le mot de passe reste hors de l'état React.
+   */
+  onFilledChange?: (filled: boolean) => void;
 }
 
 /**
@@ -33,6 +39,8 @@ export function AppPasswordField({
   error,
   helperText = "Saisie masquée.",
   autoComplete = "current-password",
+  autoFocus,
+  onFilledChange,
 }: AppPasswordFieldProps) {
   const [visible, setVisible] = useState(false);
 
@@ -46,6 +54,8 @@ export function AppPasswordField({
       error={Boolean(error)}
       helperText={error ?? helperText}
       autoComplete={autoComplete}
+      autoFocus={autoFocus}
+      onChange={onFilledChange ? (event) => onFilledChange(event.target.value.length > 0) : undefined}
       slotProps={{
         input: {
           endAdornment: (

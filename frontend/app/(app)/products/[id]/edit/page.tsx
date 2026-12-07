@@ -3,14 +3,15 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AppPageHeader, AppStateView } from "@/design-system";
 import { updateProduct } from "@/actions/updateProduct";
-import { getProductCached } from "@/features/products/queries";
+import { getProductForUser } from "@/features/products/queries";
+import { requireEditor } from "@/lib/auth/guards";
 import { formatPriceInput } from "@/features/products/product-form";
 import { parseProductId } from "@/features/products/search-params";
 import { ProductForm } from "../../ProductForm";
 
 export async function generateMetadata({ params }: PageProps<"/products/[id]/edit">): Promise<Metadata> {
   const id = parseProductId((await params).id);
-  const product = id === null ? null : await getProductCached(id);
+  const product = id === null ? null : await getProductForUser(id);
   return { title: product ? `Modifier ${product.title}` : "Produit introuvable" };
 }
 
@@ -33,7 +34,9 @@ export default function EditProductPage({ params }: PageProps<"/products/[id]/ed
 async function EditProduct({ params }: Pick<PageProps<"/products/[id]/edit">, "params">) {
   const id = parseProductId((await params).id);
   if (id === null) notFound();
-  const product = await getProductCached(id);
+  // Lecteur sans droit d'écriture : retour à la fiche (le proxy l'a normalement déjà redirigé).
+  await requireEditor(`/products/${id}/edit`, `/products/${id}`);
+  const product = await getProductForUser(id);
   if (!product) notFound();
 
   return (

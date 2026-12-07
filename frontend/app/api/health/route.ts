@@ -15,7 +15,7 @@ export async function GET() {
   let backend: "up" | "down" = "down";
   try {
     // Délai court : un healthcheck doit répondre vite, même si le backend est bloqué.
-    const response = await fetch(`${process.env.API_URL}/api/products/1`, { signal: AbortSignal.timeout(2000) });
+    const response = await fetch(`${process.env.API_URL}/actuator/health`, { signal: AbortSignal.timeout(2000) });
     backend = response.ok ? "up" : "down";
   } catch {
     backend = "down";

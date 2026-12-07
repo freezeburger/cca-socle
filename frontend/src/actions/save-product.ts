@@ -40,6 +40,13 @@ export async function saveProduct(
       // Le backend a le dernier mot : ses messages s'affichent sous les champs concernés.
       return { failure: { errors: apiErrors as ProductFormErrors, values } };
     }
+    if (error instanceof ApiError && error.status === 401) {
+      return { failure: { message: "Votre session a expiré : reconnectez-vous, puis renvoyez le formulaire.", values } };
+    }
+    if (error instanceof ApiError && error.status === 403) {
+      // Le rôle a pu être retiré dans Keycloak depuis l'affichage du formulaire.
+      return { failure: { message: "Votre profil ne permet pas de modifier les produits.", values } };
+    }
     if (error instanceof ApiError && error.status === 404) {
       return { failure: { message: "Ce produit n'existe plus : il a peut-être été supprimé.", values } };
     }

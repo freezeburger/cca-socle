@@ -1,0 +1,129 @@
+/*
+ * Habillage « atelier » de la page de connexion Keycloak (variante A).
+ *
+ * Les valeurs reprennent frontend/src/design-system/core/tokens.ts : MÊMES couleurs, polices et
+ * rayons que l'application. Si un jeton change là-bas, le reporter ici (la variante B,
+ * Keycloakify, importe directement le design system et n'a pas ce problème).
+ *
+ * Technique : on redéfinit les variables CSS de PatternFly (--pf-v5-global--…) plutôt que de
+ * réécrire chaque règle. Moins de CSS, et les états (focus, survol, erreur) suivent tout seuls.
+ */
+
+/* Polices hébergées avec le thème (aucun appel à un service externe depuis la page de connexion). */
+@font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("../fonts/barlow-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("../fonts/barlow-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("../fonts/barlow-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("../fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Lora"; font-weight: 600; font-display: swap; src: url("../fonts/lora-latin-600-normal.woff2") format("woff2"); }
+
+:root {
+  /* Jetons du design system */
+  --atelier-green-900: #214E2C;
+  --atelier-green-700: #216938;
+  --atelier-green-500: #298B55;
+  --atelier-lime: #80BA27;
+  --atelier-text: #292928;
+  --atelier-text-secondary: #575756;
+  --atelier-grey-100: #F5F5F5;
+  --atelier-grey-300: #D5D5D5;
+  --atelier-red-600: #DA0012;
+  --atelier-radius-pill: 23px;
+  --atelier-radius-card: 10px;
+  --atelier-radius-field: 5px;
+
+  /* Branchement sur PatternFly */
+  --pf-v5-global--FontFamily--text: "Barlow", system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: "Lora", Georgia, serif;
+  --pf-v5-global--primary-color--100: var(--atelier-green-900);
+  --pf-v5-global--primary-color--200: var(--atelier-green-700);
+  --pf-v5-global--link--Color: var(--atelier-green-700);
+  --pf-v5-global--link--Color--hover: var(--atelier-green-900);
+  --pf-v5-global--danger-color--100: var(--atelier-red-600);
+  --pf-v5-global--Color--100: var(--atelier-text);
+  --pf-v5-global--Color--200: var(--atelier-text-secondary);
+  --keycloak-card-top-color: var(--atelier-lime);
+}
+
+/* Fond uni (pas d'image Keycloak) */
+.login-pf body,
+body#keycloak-bg {
+  background: var(--atelier-grey-100);
+  color: var(--atelier-text);
+  font-family: var(--pf-v5-global--FontFamily--text);
+}
+
+/* En-tête : nom de l'application, sans logo (maquette : [LOGO] Atelier).
+   Sélecteur renforcé : PatternFly impose une couleur blanche à .pf-v5-c-login__header. */
+.pf-v5-c-login__header #kc-header-wrapper {
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 600;
+  font-size: 1.75rem;
+  color: var(--atelier-green-900);
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+/* Carte du formulaire */
+.pf-v5-c-login__main {
+  border-radius: var(--atelier-radius-card);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+.pf-v5-c-login__main-header {
+  border-top-width: 6px;
+}
+#kc-page-title {
+  font-family: "Lora", Georgia, serif;
+  font-weight: 600;
+  color: var(--atelier-green-900);
+}
+.atelier-subtitle {
+  display: block;
+  margin-top: 0.25rem;
+  font-family: "Barlow", sans-serif;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--atelier-text-secondary);
+}
+
+/* Champs */
+.pf-v5-c-form-control {
+  border-radius: var(--atelier-radius-field);
+  --pf-v5-c-form-control--focus--after--BorderBottomColor: var(--atelier-green-700);
+  --pf-v5-c-form-control--hover--after--BorderBottomColor: var(--atelier-green-700);
+}
+.pf-v5-c-form__label-text {
+  font-weight: 500;
+}
+
+/* Bouton principal : pilule verte, typographie condensée en capitales (comme AppButton) */
+#kc-login.pf-v5-c-button {
+  border-radius: var(--atelier-radius-pill);
+  background-color: var(--atelier-green-900);
+  font-family: "Barlow Condensed", sans-serif;
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding-block: 0.6rem;
+}
+#kc-login.pf-v5-c-button:hover:not(:disabled) {
+  background-color: var(--atelier-green-700);
+}
+#kc-login.pf-v5-c-button:disabled {
+  background-color: var(--atelier-grey-300);
+  color: var(--atelier-text-secondary);
+  cursor: not-allowed;
+}
+
+/* Bannière d'erreur : bordure gauche rouge, comme AppAlertBanner */
+.pf-v5-c-alert.pf-m-danger {
+  border-left: 4px solid var(--atelier-red-600);
+  border-radius: var(--atelier-radius-field);
+}
+
+.atelier-required-hint {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--atelier-text-secondary);
+}

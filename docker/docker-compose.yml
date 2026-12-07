@@ -1,37 +1,87 @@
-# Orchestration locale : backend Spring Boot + frontend Next.js.
+# Orchestration locale : Keycloak + backend Spring Boot + frontend Next.js.
 #
 #   docker compose -f docker/docker-compose.yml up --build
 #
-# puis http://localhost:6030 (application) et http://localhost:6080/api/products (API).
-# Aucune installation de Node ni de Java n'est nécessaire sur le poste.
+# puis http://localhost:6030 (application), http://localhost:6090 (Keycloak, admin/admin)
+# et http://localhost:6080/api/products (API, jeton requis).
+#
+# Les secrets ci-dessous sont des valeurs de DÉMONSTRATION, lisibles par tous dans le dépôt.
+# Hors atelier, ils viennent d'un fichier .env non versionné ou d'un coffre-fort de secrets.
 
 name: atelier-socle
 
+x-keycloak-urls:
+  # Le même Keycloak a DEUX adresses :
+  #  - publique (localhost:6090) : celle que le navigateur suit, et celle écrite dans les jetons (`iss`) ;
+  #  - interne (keycloak:6090)   : celle que les autres conteneurs peuvent joindre.
+  # Un conteneur ne peut pas joindre localhost:6090 (localhost = lui-même) : chaque service
+  # reçoit donc les deux adresses et utilise la bonne selon l'usage.
+  public: &kc-public http://localhost:6090/realms/atelier
+  internal: &kc-internal http://keycloak:6090/realms/atelier
+
 services:
+  keycloak:
+    build:
+      context: ..
+      dockerfile: docker/keycloak/Dockerfile
+    image: atelier-socle/keycloak:secure
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HTTP_PORT: "6090"
+      # Adresse publique : fixe l'émetteur (`iss`) des jetons, identique pour tous.
+      KC_HOSTNAME: http://localhost:6090
+      # Les appels serveur à serveur (échange du code, clés publiques) peuvent passer par keycloak:6090.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # Thème de la page de connexion : atelier (variante A) ou atelier-react (variante B).
+      KC_LOGIN_THEME: ${KC_LOGIN_THEME:-atelier}
+      KC_FRONTEND_CLIENT_SECRET: atelier-dev-secret-a-changer
+    ports:
+      - "6090:6090"
+    healthcheck:
+      # Pas de curl ni de wget dans l'image : requête HTTP écrite à la main avec bash.
+      # Le point de santé est sur le port de gestion 9000 (non publié).
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 10
+    restart: unless-stopped
+
   backend:
     build:
       context: ../backend
-    image: atelier-socle/backend:minimalist
+    image: atelier-socle/backend:secure
+    environment:
+      # `iss` attendu dans les jetons (adresse publique)…
+      KEYCLOAK_ISSUER_URI: *kc-public
+      # …mais les clés de signature sont téléchargées par l'adresse interne.
+      KEYCLOAK_JWK_SET_URI: http://keycloak:6090/realms/atelier/protocol/openid-connect/certs
     ports:
-      # Publié pour la démonstration `curl` ; le frontend, lui, passe par le réseau interne.
       - "6080:6080"
+    depends_on:
+      keycloak:
+        condition: service_healthy
     restart: unless-stopped
 
   frontend:
     build:
       context: ../frontend
-    image: atelier-socle/frontend:minimalist
+    image: atelier-socle/frontend:secure
     environment:
-      # Nom du service Compose = nom d'hôte sur le réseau interne. Cette adresse n'est
-      # utilisée que par le serveur Next.js : le navigateur ne la voit jamais.
       API_URL: http://backend:6080
+      # Auth.js
+      AUTH_URL: http://localhost:6030
+      AUTH_SECRET: atelier-dev-auth-secret-a-changer-32-caracteres-minimum
+      AUTH_TRUST_HOST: "true"
+      AUTH_KEYCLOAK_ID: atelier-frontend
+      AUTH_KEYCLOAK_SECRET: atelier-dev-secret-a-changer
+      AUTH_KEYCLOAK_ISSUER: *kc-public
+      KEYCLOAK_INTERNAL_ISSUER: *kc-internal
     ports:
       - "6030:6030"
     depends_on:
-      # Le frontend démarre quand le backend est « sain » (HEALTHCHECK de son Dockerfile).
       backend:
         condition: service_healthy
     restart: unless-stopped
-
-# Pas de réseau déclaré : Compose crée un réseau commun « atelier-socle_default » où chaque
-# service est joignable par son nom.

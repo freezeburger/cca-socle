@@ -1,0 +1,11 @@
+# .dockerignore propre à ce Dockerfile (convention BuildKit : <Dockerfile>.dockerignore).
+# Le contexte est la racine du dépôt : on exclut tout, puis on réautorise le strict nécessaire.
+*
+!docker/keycloak/
+!keycloak-theme/
+!frontend/src/design-system/core/
+!frontend/src/types/
+keycloak-theme/node_modules/
+keycloak-theme/dist/
+keycloak-theme/dist_keycloak/
+keycloak-theme/src/kc.gen.tsx

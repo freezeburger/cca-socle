@@ -3,11 +3,17 @@
 ```mermaid
 flowchart LR
   B[Navigateur] -- ":6030" --> F
+  B -- ":6090 (page de connexion)" --> K
   B -. ":6080 (curl, démo)" .-> A
   subgraph "Réseau Compose atelier-socle_default"
-    F[frontend<br/>node server.js] -- "http://backend:6080" --> A[backend<br/>java -jar app.jar]
+    F[frontend<br/>node server.js] -- "http://backend:6080<br/>+ Bearer" --> A[backend<br/>java -jar app.jar]
+    F -- "http://keycloak:6090<br/>(jetons)" --> K[keycloak]
+    A -- "http://keycloak:6090<br/>(clés publiques)" --> K
   end
 ```
+
+Branche `secure` : Keycloak est joint par le **navigateur** via `localhost:6090` et par les
+**conteneurs** via `keycloak:6090`. Voir [`keycloak/README.md`](keycloak/README.md).
 
 Le navigateur ne parle qu'au frontend. Le frontend joint le backend par son **nom de service**
 (`backend`), résolu par le DNS interne de Compose : c'est pourquoi `API_URL` vaut
@@ -35,6 +41,7 @@ docker compose -f docker/docker-compose.yml down
 |---|---|---|---|---|
 | backend | [`backend/Dockerfile`](../backend/Dockerfile) | `maven:3.9-eclipse-temurin-21-alpine` | `eclipse-temurin:21-jre-alpine` | `app` |
 | frontend | [`frontend/Dockerfile`](../frontend/Dockerfile) | `node:24-alpine` | `node:24-alpine` | `node` |
+| keycloak | [`keycloak/Dockerfile`](keycloak/Dockerfile) | `node:24-alpine` + `openjdk21-jdk` + `maven` (thème B) | `quay.io/keycloak/keycloak:26.8.2` (UBI, pas d'Alpine) | `keycloak` (uid 1000) |
 
 Règles appliquées, et pourquoi :
 
@@ -46,7 +53,7 @@ Règles appliquées, et pourquoi :
 | Versions épinglées dans des `ARG` | Builds reproductibles ; une montée de version = une ligne |
 | Utilisateur non-root | Une application compromise n'a pas les droits root dans le conteneur |
 | `.dockerignore` | Contexte de build réduit ; jamais de `node_modules` local ni de `.env` dans l'image |
-| `HEALTHCHECK` | Compose attend que le backend réponde avant de démarrer le frontend |
+| `HEALTHCHECK` | Ordre de démarrage garanti : Keycloak prêt → backend prêt (`/actuator/health`) → frontend |
 
 ### Frontend : le mode `standalone`
 

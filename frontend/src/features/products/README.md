@@ -30,14 +30,15 @@ flowchart LR
   C --> API
 ```
 
-Le navigateur ne parle **jamais** directement à Spring Boot : tout passe par le serveur Next.js.
+Le navigateur ne parle **jamais** directement à Spring Boot : tout passe par le serveur Next.js,
+qui ajoute le jeton de l'utilisateur (branche `secure`, voir [`src/lib/auth/README.md`](../../lib/auth/README.md)).
 
 ## Les fichiers et leur rôle
 
 | Fichier | Rôle | Équivalent Angular / Spring |
 |---|---|---|
 | `search-params.ts` | Lecture et écriture de la recherche dans l'URL (`q`, `sort`), étiquettes de cache, lien de retour sécurisé | paramètres de route (`ActivatedRoute.queryParams`) |
-| `queries.ts` | Lectures mises en cache (`"use cache"`, `cacheLife`, `cacheTag`) | service avec cache (`@Cacheable`) |
+| `queries.ts` | Lectures côté serveur (mises en cache en `minimalist`, par utilisateur en `secure`) | service (`@Cacheable` en `minimalist`) |
 | `product-form.ts` | Règles du formulaire (Zod), partagées navigateur / serveur | validateurs de `FormGroup` / `@Valid` |
 | `useProductSearchNavigation.ts` | Modifie la recherche **en modifiant l'URL** (`router.replace` + `useTransition`) | `router.navigate([], { queryParams })` |
 | `useUnsavedChangesGuard.ts` | Avertit avant de quitter une page modifiée | guard `CanDeactivate` |
@@ -81,22 +82,21 @@ donne exactement le même écran.
 3. À l'envoi, `useActionState` appelle la Server Action **sur le serveur** et passe `isPending` à `true`.
 4. `updateProduct` revalide (le navigateur peut être contourné), appelle `PUT /api/products/42`,
    puis traduit un éventuel 400 en erreurs par champ.
-5. En cas de succès : `updateTag("product-42")` et `updateTag("products")` invalident la
-   fiche et les listes, puis `redirect("/products/42?saved=1")`.
+5. En cas de succès : `redirect("/products/42?saved=1")`. (En `minimalist`, `updateTag`
+   invalidait d'abord le cache de la fiche et des listes.) En `secure`, l'action vérifie aussi
+   le rôle `product-editor` (`requireEditor`) avant tout.
 6. La fiche s'affiche déjà à jour, avec le toast « Produit enregistré. ».
 
-## Le cache en une phrase par outil
+## Le cache : `minimalist` contre `secure`
 
-| Outil | Où | Effet |
+| | Branche `minimalist` | Branche `secure` (ici) |
 |---|---|---|
-| `"use cache"` | `queries.ts` | Le résultat de la fonction est mémorisé ; les arguments font partie de la clé |
-| `cacheLife("minutes")` | `queries.ts` | Rafraîchi en arrière-plan après environ 1 minute |
-| `cacheTag("products")` | `queries.ts` | Étiquette pour invalider à la demande |
-| `updateTag(tag)` | Server Actions | Invalide immédiatement ; la page suivante attend la donnée fraîche |
-| `revalidateTag(tag, { expire: 0 })` | Route Handlers (BFF) | Même effet, hors Server Action |
+| Lectures | `"use cache"` + `cacheLife("minutes")` + `cacheTag` | Rendues à chaque requête, avec le jeton de l'utilisateur ; `cache()` de React évite le double appel métadonnées/page |
+| Après une écriture | `updateTag` (Server Action), `revalidateTag(…, { expire: 0 })` (BFF) | Rien à invalider |
+| Pourquoi | Données identiques pour tous, aucun droit en jeu | Un cache partagé ne lit pas la session, et partager une réponse obtenue avec les droits d'un utilisateur est une fuite classique |
 
-Pas de `generateStaticParams` sur `/products/[id]` : `next build` n'appelle jamais l'API,
-et les fiches entrent dans le cache à leur première consultation (équivalent de l'ISR).
+`git diff minimalist secure -- frontend/src/features/products/queries.ts` montre le changement.
+Dans les deux cas, `next build` n'appelle jamais l'API.
 
 ## Essayer
 

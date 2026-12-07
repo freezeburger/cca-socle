@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AppButton, AppImage, AppPageHeader, AppSection, AppStack, AppStateView, AppText } from "@/design-system";
-import { getProductCached } from "@/features/products/queries";
+import { getProductForUser } from "@/features/products/queries";
+import { auth } from "@/lib/auth/auth";
+import { canEditProducts } from "@/lib/auth/roles";
 import { backToListHref, parseProductId } from "@/features/products/search-params";
 import { formatPrice } from "@/lib/format";
 import { CopyIdButton, SavedToast } from "./ProductDetailClient";
@@ -10,20 +12,19 @@ import { CopyIdButton, SavedToast } from "./ProductDetailClient";
 /**
  * Fiche produit (`/products/42`, maquette 03).
  *
- * Pas de `generateStaticParams` : les fiches ne sont PAS générées au build (le backend n'y est
- * pas joignable, et 194 pages à prérendre n'apporteraient rien). La coquille de la page est
- * statique ; les données viennent de `getProductCached` ("use cache") : le premier visiteur
- * déclenche l'appel à l'API, les suivants lisent le cache, et une modification l'invalide via
- * `updateTag`. C'est l'équivalent moderne de l'ISR.
+ * Branche secure : la fiche est rendue à chaque requête, avec le jeton de l'utilisateur (voir
+ * `features/products/queries.ts`). La coquille (menu, barre supérieure) reste statique.
+ * Le bouton « Modifier » n'apparaît qu'avec le rôle `product-editor` : simple confort
+ * d'affichage, la page d'édition et l'API vérifient elles-mêmes le rôle.
  */
 
 /**
- * Titre de l'onglet = titre du produit. Next.js partage le résultat de `getProductCached`
- * entre `generateMetadata` et la page : l'API n'est appelée qu'une fois.
+ * Titre de l'onglet = titre du produit. `getProductForUser` est enveloppé dans `cache()` de
+ * React : `generateMetadata` et la page partagent le résultat, l'API n'est appelée qu'une fois.
  */
 export async function generateMetadata({ params }: PageProps<"/products/[id]">): Promise<Metadata> {
   const id = parseProductId((await params).id);
-  const product = id === null ? null : await getProductCached(id);
+  const product = id === null ? null : await getProductForUser(id);
   return { title: product?.title ?? "Produit introuvable" };
 }
 
@@ -39,7 +40,7 @@ async function ProductDetail({ params, searchParams }: PageProps<"/products/[id]
   const id = parseProductId((await params).id);
   if (id === null) notFound();
 
-  const product = await getProductCached(id);
+  const [product, session] = await Promise.all([getProductForUser(id), auth()]);
   // `notFound()` interrompt le rendu et affiche le `not-found.tsx` le plus proche.
   if (!product) notFound();
 
@@ -56,7 +57,7 @@ async function ProductDetail({ params, searchParams }: PageProps<"/products/[id]
             <AppButton variant="secondary" href={backHref}>
               Retour à la liste
             </AppButton>
-            <AppButton href={`/products/${id}/edit`}>Modifier</AppButton>
+            {canEditProducts(session) && <AppButton href={`/products/${id}/edit`}>Modifier</AppButton>}
           </>
         }
       />

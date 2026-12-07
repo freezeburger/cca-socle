@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { AppShell, type SidebarItem } from "@/design-system";
+import { UserMenu } from "./UserMenu";
 
 /** Entrées du menu latéral (maquettes 02 à 05). */
 const NAV_ITEMS: readonly SidebarItem[] = [
@@ -17,8 +19,20 @@ const NAV_ITEMS: readonly SidebarItem[] = [
  *
  * Ce layout est un Server Component ; `AppShell` est un Client Component (il lit l'URL
  * courante pour surligner l'entrée de menu active). Un Server Component peut afficher un
- * Client Component et lui passer des Server Components en `children`.
+ * Client Component et lui passer des Server Components en `children`, ou en props
+ * (`userSlot`) : c'est le cas du menu utilisateur, qui lit la session sur le serveur.
  */
 export default function AppLayout({ children }: LayoutProps<"/">) {
-  return <AppShell navItems={NAV_ITEMS}>{children}</AppShell>;
+  return (
+    <AppShell
+      navItems={NAV_ITEMS}
+      userSlot={
+        <Suspense fallback={null}>
+          <UserMenu />
+        </Suspense>
+      }
+    >
+      {children}
+    </AppShell>
+  );
 }

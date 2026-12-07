@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 import { productListSchema, productSchema, type Product } from "@/types/product";
+import { getAccessToken } from "@/lib/auth/access-token";
 
 /**
  * Client HTTP de l'API Spring Boot — utilisable UNIQUEMENT côté serveur.
@@ -14,6 +15,10 @@ import { productListSchema, productSchema, type Product } from "@/types/product"
  * Tous les appels passent par ce fichier : Server Components, Server Actions et Route
  * Handlers. C'est l'équivalent de l'« interceptor » HTTP d'Angular ou d'une instance Axios
  * configurée, en version minimale.
+ *
+ * Branche secure : chaque appel porte le jeton d'accès de l'utilisateur connecté
+ * (`Authorization: Bearer …`), lu dans le cookie de session côté serveur. Sans session, l'appel
+ * n'est même pas tenté : `ApiError` 401.
  */
 
 /** Adresse du backend : http://localhost:6080 en local, http://backend:6080 dans Docker. */
@@ -43,7 +48,7 @@ export class ApiError extends Error {
  * corps JSON avec le schéma Zod fourni.
  */
 async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${apiUrl()}${path}`, {
+  const response = await authorizedFetch(path, {
     ...init,
     headers: { Accept: "application/json", ...init?.headers },
   });
@@ -55,6 +60,18 @@ async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit
   }
 
   return schema.parse(await response.json());
+}
+
+/** `fetch` vers l'API avec le jeton de l'utilisateur courant. */
+async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const accessToken = await getAccessToken();
+  if (!accessToken) {
+    throw new ApiError(401, `${init.method ?? "GET"} ${path} → pas de session`);
+  }
+  return fetch(`${apiUrl()}${path}`, {
+    ...init,
+    headers: { ...init.headers, Authorization: `Bearer ${accessToken}` },
+  });
 }
 
 /** Recherche de produits : `GET /api/products?q=&sort=`. */
@@ -99,7 +116,7 @@ export function updateProduct(id: number, payload: ProductPayload): Promise<Prod
 
 /** Suppression : `DELETE /api/products/{id}` (réponse 204 sans corps). */
 export async function deleteProduct(id: number): Promise<void> {
-  const response = await fetch(`${apiUrl()}/api/products/${id}`, { method: "DELETE" });
+  const response = await authorizedFetch(`/api/products/${id}`, { method: "DELETE" });
   if (!response.ok) {
     throw new ApiError(response.status, `DELETE /api/products/${id} → ${response.status}`);
   }

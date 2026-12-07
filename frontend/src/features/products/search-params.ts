@@ -55,13 +55,6 @@ export function toQueryString(search: ProductSearch): string {
   return params.size > 0 ? `?${params}` : "";
 }
 
-/** Étiquette de cache commune à toutes les lectures de produits. */
-export const PRODUCTS_TAG = "products";
-
-/** Étiquette de cache d'un produit précis. */
-export function productTag(id: number): string {
-  return `product-${id}`;
-}
 
 /**
  * Lien « Retour à la liste » d'une fiche, à partir du paramètre `from` (`?q=crème&sort=…`).

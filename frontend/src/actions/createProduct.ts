@@ -1,10 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { updateTag } from "next/cache";
 import { createProduct as createProductApi } from "@/lib/api-client";
 import { readProductForm, type ProductFormState } from "@/features/products/product-form";
-import { PRODUCTS_TAG } from "@/features/products/search-params";
+import { requireEditor } from "@/lib/auth/guards";
 import { saveProduct } from "./save-product";
 
 /**
@@ -21,14 +20,14 @@ export async function createProduct(
   _previous: ProductFormState,
   formData: FormData,
 ): Promise<ProductFormState> {
+  // Une Server Action est un point d'entrée HTTP public : on revérifie le rôle ici.
+  await requireEditor("/products/new", "/products");
   const values = readProductForm(formData);
   const result = await saveProduct(values, createProductApi);
   if ("failure" in result) return result.failure;
 
-  // La liste a changé : on invalide son cache. `updateTag` (réservé aux Server Actions)
-  // garantit que la page affichée après la redirection contient déjà le nouveau produit.
-  updateTag(PRODUCTS_TAG);
-
+  // Pas de cache à invalider en branche secure : les pages produits sont rendues à chaque
+  // requête (voir features/products/queries.ts). La fiche affichée après redirection est à jour.
   // `redirect` interrompt l'action (il lève une exception spéciale) : rien après ne s'exécute.
   redirect(`/products/${result.product.id}?saved=1`);
 }

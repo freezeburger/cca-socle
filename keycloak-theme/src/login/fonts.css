@@ -1,0 +1,17 @@
+/*
+ * Polices du design system, hébergées dans le thème (aucun appel externe).
+ * Le design system lit des variables CSS (voir tokens.ts › fonts) : dans Next.js, next/font
+ * les définit ; ici, on les définit à la main.
+ */
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/lora/500.css";
+@import "@fontsource/lora/600.css";
+
+:root {
+  --font-barlow: "Barlow";
+  --font-barlow-condensed: "Barlow Condensed";
+  --font-lora: "Lora";
+}

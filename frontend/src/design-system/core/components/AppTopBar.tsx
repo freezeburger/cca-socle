@@ -1,3 +1,5 @@
+"use client";
+
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
@@ -11,6 +13,8 @@ export interface AppTopBarProps {
   appName?: string;
   /** Zone de droite : menu utilisateur (« M. Laurent · Déconnexion », branche secure). */
   endSlot?: ReactNode;
+  /** Cible du lien « Atelier » (accueil). « / » dans l'application ; l'adresse de l'application dans le thème Keycloak. */
+  homeHref?: string;
 }
 
 /**
@@ -20,7 +24,7 @@ export interface AppTopBarProps {
  * Le liseré vert vif en bas reprend un accent décoratif de la charte (couleur non utilisée
  * pour du texte, faute de contraste suffisant).
  */
-export function AppTopBar({ appName = "Atelier", endSlot }: AppTopBarProps) {
+export function AppTopBar({ appName = "Atelier", endSlot, homeHref = "/" }: AppTopBarProps) {
   return (
     <AppBar
       position="sticky"
@@ -29,7 +33,7 @@ export function AppTopBar({ appName = "Atelier", endSlot }: AppTopBarProps) {
       sx={{ borderBottom: `4px solid ${colors.green.lime}`, zIndex: (theme) => theme.zIndex.drawer + 1 }}
     >
       <Toolbar sx={{ gap: 2 }}>
-        <Link href="/" underline="none" color="inherit" sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+        <Link href={homeHref} underline="none" color="inherit" sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
           <Box
             aria-hidden="true"
             sx={{

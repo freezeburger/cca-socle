@@ -12,6 +12,7 @@ import static fr.atelier.socle.security.TestJwts.editor;
 import static fr.atelier.socle.security.TestJwts.viewer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -58,7 +59,27 @@ class ProductApiTests {
     void searchFiltersAndSorts() throws Exception {
         mvc.perform(get("/api/products").param("q", "mascara").param("sort", "price,asc").with(viewer()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].title").value("Essence Mascara Lash Princess"));
+                .andExpect(jsonPath("$.content[0].title").value("Essence Mascara Lash Princess"));
+    }
+
+    /** Pagination (maquette 02) : page 2 de 10 éléments, métadonnées cohérentes. */
+    @Test
+    void searchIsPaginated() throws Exception {
+        mvc.perform(get("/api/products").param("page", "2").param("size", "10").param("sort", "title,asc").with(viewer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", hasSize(10)))
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.size").value(10))
+                // ≥ 194 : un autre test peut avoir créé un produit avant celui-ci.
+                .andExpect(jsonPath("$.totalElements").value(greaterThanOrEqualTo(194)))
+                .andExpect(jsonPath("$.totalPages").value(greaterThanOrEqualTo(20)));
+    }
+
+    /** Taille de page bornée : on ne laisse pas un client demander toute la base d'un coup. */
+    @Test
+    void oversizedPageIsRejected() throws Exception {
+        mvc.perform(get("/api/products").param("size", "1000").with(viewer()))
+                .andExpect(status().isBadRequest());
     }
 
     /** Produit inexistant (maquette 03) : 404 au format Problem Details. */
@@ -91,6 +112,7 @@ class ProductApiTests {
                 .andExpect(header().string("Location", endsWith("/api/products/195")))
                 .andExpect(jsonPath("$.title").value("Crème mains réparatrice"));
         mvc.perform(get("/api/products").param("q", "réparatrice").with(viewer()))
-                .andExpect(jsonPath("$", hasSize(1)));
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.totalElements").value(1));
     }
 }

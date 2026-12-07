@@ -1,12 +1,7 @@
 import { Suspense } from "react";
-import { AppShell, type SidebarItem } from "@/design-system";
+import { QueryProvider } from "@/features/query/QueryProvider";
+import { AppNavigation } from "./AppNavigation";
 import { UserMenu } from "./UserMenu";
-
-/** Entrées du menu latéral (maquettes 02 à 05). */
-const NAV_ITEMS: readonly SidebarItem[] = [
-  { label: "Produits", href: "/products" },
-  { label: "Design system", href: "/design-system" },
-];
 
 /**
  * Gabarit des pages applicatives (groupe de routes `(app)`).
@@ -15,24 +10,25 @@ const NAV_ITEMS: readonly SidebarItem[] = [
  * apparaître dans l'URL. `app/(app)/products/page.tsx` répond donc sur `/products`.
  *
  * Le layout persiste d'une page à l'autre : naviguer de `/products` à `/products/12` ne
- * recrée ni la barre supérieure ni le menu latéral, seul le contenu change.
+ * recrée ni la barre supérieure ni le menu latéral, seul le contenu change. C'est aussi ce qui
+ * permet au cache TanStack Query (`QueryProvider`) de survivre aux navigations.
  *
- * Ce layout est un Server Component ; `AppShell` est un Client Component (il lit l'URL
- * courante pour surligner l'entrée de menu active). Un Server Component peut afficher un
- * Client Component et lui passer des Server Components en `children`, ou en props
- * (`userSlot`) : c'est le cas du menu utilisateur, qui lit la session sur le serveur.
+ * Ce layout est un Server Component ; il compose des Client Components (`QueryProvider`,
+ * `AppNavigation`) et leur passe des Server Components en `children` ou en props
+ * (`userSlot` : le menu utilisateur, qui lit la session sur le serveur).
  */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <AppShell
-      navItems={NAV_ITEMS}
-      userSlot={
-        <Suspense fallback={null}>
-          <UserMenu />
-        </Suspense>
-      }
-    >
-      {children}
-    </AppShell>
+    <QueryProvider>
+      <AppNavigation
+        userSlot={
+          <Suspense fallback={null}>
+            <UserMenu />
+          </Suspense>
+        }
+      >
+        {children}
+      </AppNavigation>
+    </QueryProvider>
   );
 }

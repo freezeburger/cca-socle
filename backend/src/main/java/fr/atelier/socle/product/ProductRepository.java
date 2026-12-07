@@ -1,11 +1,11 @@
 package fr.atelier.socle.product;
 
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.List;
 
 /**
  * Accès aux données des produits (patron <i>Repository</i>).
@@ -30,13 +30,18 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
      * Une saisie comme {@code ' or 1=1 --} est traitée comme du texte à rechercher : pas
      * d'injection SQL possible.
      *
-     * @param q    texte recherché (déjà débarrassé de ses espaces superflus)
-     * @param sort ordre des résultats, voir {@link ProductSort}
+     * <p>
+     * Pagination (branche full) : le paramètre {@link Pageable} (numéro de page, taille, tri)
+     * suffit. Spring Data ajoute {@code limit/offset} à la requête et exécute en plus un
+     * {@code select count(*)} pour connaître le total : rien à écrire de plus.
+     *
+     * @param q        texte recherché (déjà débarrassé de ses espaces superflus)
+     * @param pageable page demandée, taille et ordre (voir {@link ProductSort})
      */
     @Query("""
             select p from Product p
             where lower(p.title) like lower(concat('%', :q, '%'))
                or lower(p.description) like lower(concat('%', :q, '%'))
             """)
-    List<Product> search(@Param("q") String q, Sort sort);
+    Page<Product> search(@Param("q") String q, Pageable pageable);
 }

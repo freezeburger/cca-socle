@@ -1,34 +1,39 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
-import { useTransition } from "react";
-import { toQueryString, type ProductSearch } from "./search-params";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useMemo } from "react";
+import { nextSearch, parseProductSearch, toQueryString, type ProductSearch } from "./search-params";
 
 /**
- * Modifie la recherche en modifiant l'URL, et SEULEMENT l'URL.
- *
- * Le composant client n'appelle pas l'API : il écrit `?q=…&sort=…`, et c'est le Server
- * Component de la page qui relit l'URL et charge les résultats. Une seule source de vérité.
- *
- * - `router.replace` plutôt que `push` : une frappe dans la recherche ne doit pas ajouter une
- *   entrée par lettre dans l'historique du navigateur.
- * - `scroll: false` : la page ne remonte pas en haut à chaque filtre.
- * - `startTransition` : la navigation est marquée « non urgente ». La saisie reste fluide et
- *   `isPending` vaut `true` tant que le serveur n'a pas répondu (indicateur de chargement).
+ * `useSearchParams()` / `usePathname()` sont typés « peut-être null » dès que le projet contient
+ * un dossier `pages/` (ils renvoient null sous le Page Router). Ici, toujours App Router : les
+ * valeurs de repli ne servent qu'au typage.
  */
-export function useProductSearchNavigation(current: ProductSearch) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const [isPending, startTransition] = useTransition();
+const EMPTY_PARAMS = new URLSearchParams();
+
+/**
+ * Recherche courante, lue dans l'URL, et fonctions pour la modifier.
+ *
+ * Branche full : l'URL est modifiée avec l'API History du navigateur
+ * (`window.history.pushState` / `replaceState`), que Next.js synchronise avec
+ * `useSearchParams`. Différence avec `router.replace` (branche minimalist) : AUCUNE requête au
+ * serveur Next.js. C'est TanStack Query qui charge les données, depuis le navigateur.
+ *
+ * - Changement de page : `pushState`, le bouton « Précédent » revient à la page d'avant.
+ * - Saisie, tri, taille : `replaceState`, pas une entrée d'historique par lettre tapée.
+ */
+export function useProductSearchNavigation() {
+  const pathname = usePathname() ?? "/";
+  const searchParams = useSearchParams() ?? EMPTY_PARAMS;
+  const search = useMemo(() => parseProductSearch(Object.fromEntries(searchParams)), [searchParams]);
 
   const update = (patch: Partial<ProductSearch>) => {
-    const next = { ...current, ...patch };
-    startTransition(() => {
-      router.replace(`${pathname}${toQueryString(next)}`, { scroll: false });
-    });
+    const url = `${pathname}${toQueryString(nextSearch(search, patch))}`;
+    if (patch.page !== undefined) window.history.pushState(null, "", url);
+    else window.history.replaceState(null, "", url);
   };
 
-  const reset = () => update({ q: "", sort: "relevance" });
+  const reset = () => window.history.replaceState(null, "", pathname);
 
-  return { update, reset, isPending };
+  return { search, update, reset };
 }

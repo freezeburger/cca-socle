@@ -3,7 +3,9 @@ package fr.atelier.socle.product;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import fr.atelier.socle.common.PageResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 /**
  * Règles métier du catalogue : c'est la seule classe que le contrôleur appelle.
@@ -37,15 +39,19 @@ public class ProductService {
      *
      * @param q    texte recherché dans le titre et la description ; vide ou {@code null} = tout le catalogue
      * @param sort ordre des résultats
-     * @return les produits trouvés, éventuellement aucun (liste vide, jamais {@code null})
+     * @param page numéro de page, à partir de 1
+     * @param size nombre d'éléments par page
+     * @return la page demandée (contenu éventuellement vide au-delà de la dernière page)
      */
-    public List<ProductDto> search(String q, ProductSort sort) {
-        List<Product> products = (q == null || q.isBlank())
-                ? repository.findAll(sort.toSort())
-                : repository.search(q.strip(), sort.toSort());
+    public PageResponse<ProductDto> search(String q, ProductSort sort, int page, int size) {
+        // Spring Data numérote les pages à partir de 0, l'API à partir de 1.
+        PageRequest pageable = PageRequest.of(page - 1, size, sort.toSort());
+        Page<Product> products = (q == null || q.isBlank())
+                ? repository.findAll(pageable)
+                : repository.search(q.strip(), pageable);
         // Conversion entité → DTO à l'intérieur de la transaction : rien de ce qui sort du
         // service ne dépend encore de la session JPA.
-        return products.stream().map(ProductDto::from).toList();
+        return PageResponse.from(products, ProductDto::from);
     }
 
     /**

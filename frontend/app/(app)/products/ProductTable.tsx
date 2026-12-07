@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { AppButton, AppDataTable, AppImage, AppStateView, type AppDataTableColumn, type SortDirection } from "@/design-system";
 import { formatPrice } from "@/lib/format";
 import { toQueryString, type ProductSearch, type ProductSortValue } from "@/features/products/search-params";
-import { useProductSearchNavigation } from "@/features/products/useProductSearchNavigation";
 import type { Product } from "@/types";
 
 /**
@@ -72,15 +71,16 @@ function nextSort(current: ProductSortValue, key: string): ProductSortValue {
 export interface ProductTableProps {
   products: readonly Product[];
   search: ProductSearch;
+  onSortChange: (sort: ProductSortValue) => void;
+  onReset: () => void;
 }
 
 /**
  * Tableau des produits : branche les données reçues du serveur sur `AppDataTable`.
  * Un clic sur une ligne ouvre la fiche du produit (équivalent du bouton « Voir »).
  */
-export function ProductTable({ products, search }: ProductTableProps) {
+export function ProductTable({ products, search, onSortChange, onReset }: ProductTableProps) {
   const router = useRouter();
-  const { update, reset } = useProductSearchNavigation(search);
 
   const from = toQueryString(search);
   const detailHref = (product: Product) =>
@@ -93,7 +93,7 @@ export function ProductTable({ products, search }: ProductTableProps) {
       rows={products}
       getRowId={(product) => product.id}
       sort={tableSort(search.sort)}
-      onSortChange={(key) => update({ sort: nextSort(search.sort, key) })}
+      onSortChange={(key) => onSortChange(nextSort(search.sort, key))}
       onRowClick={(product) => router.push(detailHref(product))}
       emptyState={
         search.q ? (
@@ -102,7 +102,7 @@ export function ProductTable({ products, search }: ProductTableProps) {
             title={`Aucun produit ne correspond à « ${search.q} ».`}
             message="Vérifiez l'orthographe ou essayez un terme plus court."
             actionLabel="Réinitialiser la recherche"
-            onAction={reset}
+            onAction={onReset}
           />
         ) : (
           <AppStateView state="empty" title="Aucun produit dans le catalogue." />

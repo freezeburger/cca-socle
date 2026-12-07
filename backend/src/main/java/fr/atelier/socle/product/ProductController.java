@@ -1,6 +1,9 @@
 package fr.atelier.socle.product;
 
+import fr.atelier.socle.common.PageResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,7 +19,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
-import java.util.List;
 
 /**
  * Point d'entrée HTTP du catalogue : toutes les routes commencent par {@code /api/products}.
@@ -24,7 +26,7 @@ import java.util.List;
  * <table>
  *   <caption>Routes exposées</caption>
  *   <tr><th>Méthode et URL</th><th>Usage (maquette)</th><th>Réponse</th></tr>
- *   <tr><td>{@code GET /api/products?q=&sort=}</td><td>Recherche (02)</td><td>200 + liste</td></tr>
+ *   <tr><td>{@code GET /api/products?q=&sort=&page=&size=}</td><td>Recherche paginée (02)</td><td>200 + page, ou 400</td></tr>
  *   <tr><td>{@code GET /api/products/{id}}</td><td>Détail (03)</td><td>200, ou 404</td></tr>
  *   <tr><td>{@code POST /api/products}</td><td>Création</td><td>201 + Location, ou 400</td></tr>
  *   <tr><td>{@code PUT /api/products/{id}}</td><td>Modification (04)</td><td>200, 400 ou 404</td></tr>
@@ -49,20 +51,25 @@ public class ProductController {
     }
 
     /**
-     * Recherche.
+     * Recherche paginée.
      * <p>
-     * Exemple : {@code GET /api/products?q=mascara&sort=price,asc}
+     * Exemple : {@code GET /api/products?q=crème&sort=price,asc&page=2&size=20}
      * <p>
-     * {@code @RequestParam(required = false)} : les deux paramètres sont facultatifs ; sans
-     * paramètre, la liste complète est renvoyée dans l'ordre par défaut.
+     * Tous les paramètres sont facultatifs : page 1, 20 éléments, ordre par défaut.
+     * {@code @Min} / {@code @Max} sur les paramètres : Spring valide la méthode avant de
+     * l'appeler ; {@code size=1000} est refusé (400) plutôt que de charger toute la base.
      *
      * @param q    texte recherché (titre ou description)
      * @param sort {@code relevance}, {@code title,asc}, {@code title,desc}, {@code price,asc} ou {@code price,desc}
+     * @param page numéro de page, à partir de 1
+     * @param size éléments par page, de 1 à 100 (l'écran propose 10, 20 ou 50)
      */
     @GetMapping
-    public List<ProductDto> search(@RequestParam(required = false) String q,
-                                   @RequestParam(required = false) String sort) {
-        return service.search(q, ProductSort.parse(sort));
+    public PageResponse<ProductDto> search(@RequestParam(required = false) String q,
+                                           @RequestParam(required = false) String sort,
+                                           @RequestParam(defaultValue = "1") @Min(1) int page,
+                                           @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return service.search(q, ProductSort.parse(sort), page, size);
     }
 
     /**

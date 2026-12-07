@@ -25,3 +25,17 @@ export const productListSchema = z.array(productSchema);
  * qui risquerait de diverger du schéma.
  */
 export type Product = z.infer<typeof productSchema>;
+
+/**
+ * Une page de résultats (branche full), même forme que `PageResponse.java` :
+ * `page` commence à 1, comme dans l'URL de l'écran.
+ */
+export const productPageSchema = z.object({
+  content: productListSchema,
+  page: z.number().int().positive(),
+  size: z.number().int().positive(),
+  totalElements: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+});
+
+export type ProductPage = z.infer<typeof productPageSchema>;

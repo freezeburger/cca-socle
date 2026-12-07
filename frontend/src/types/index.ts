@@ -7,4 +7,4 @@ export interface PropsWithVariant {
   variant?: "primary" | "secondary";
 }
 
-export type { Product } from "./product";
+export type { Product, ProductPage } from "./product";

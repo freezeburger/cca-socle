@@ -42,6 +42,6 @@ export function AppShell({ children, navItems, userSlot }: AppShellProps) {
 
 /** Menu latéral avec l'élément de la page courante mis en évidence. */
 function CurrentSidebarNav({ items }: { items: readonly SidebarItem[] }) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "/";
   return <AppSidebarNav items={items} currentPath={pathname} footer="v1 · aide" />;
 }

@@ -25,10 +25,21 @@ export const SORT_OPTIONS: readonly { value: ProductSortValue; label: string }[]
   { value: "price,desc", label: "Prix décroissant" },
 ];
 
+/** Tailles de page proposées (maquette 02). */
+export const PAGE_SIZES = [10, 20, 50] as const;
+export type PageSize = (typeof PAGE_SIZES)[number];
+export const DEFAULT_PAGE_SIZE: PageSize = 20;
+
 export interface ProductSearch {
   q: string;
   sort: ProductSortValue;
+  /** Numéro de page, à partir de 1. */
+  page: number;
+  size: PageSize;
 }
+
+/** Recherche par défaut : `/products` sans paramètre. */
+export const DEFAULT_SEARCH: ProductSearch = { q: "", sort: "relevance", page: 1, size: DEFAULT_PAGE_SIZE };
 
 /**
  * Valeurs reçues dans l'URL → recherche valide. Une valeur absente, multiple (`?q=a&q=b`) ou
@@ -38,21 +49,44 @@ export interface ProductSearch {
 const searchSchema = z.object({
   q: z.string().trim().max(100).catch(""),
   sort: z.enum(SORT_VALUES).catch("relevance"),
+  // Texte de l'URL → nombre ; « abc », « 0 » ou « -2 » deviennent la page 1.
+  page: z.coerce.number().int().min(1).max(10_000).catch(1),
+  size: z.coerce
+    .number()
+    .refine((value): value is PageSize => (PAGE_SIZES as readonly number[]).includes(value))
+    .catch(DEFAULT_PAGE_SIZE),
 });
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 
 export function parseProductSearch(params: RawSearchParams): ProductSearch {
   const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
-  return searchSchema.parse({ q: first(params.q) ?? "", sort: first(params.sort) ?? "relevance" });
+  return searchSchema.parse({
+    q: first(params.q) ?? "",
+    sort: first(params.sort) ?? "relevance",
+    page: first(params.page) ?? 1,
+    size: first(params.size) ?? DEFAULT_PAGE_SIZE,
+  }) as ProductSearch;
 }
 
-/** Recherche → chaîne de requête, sans les valeurs par défaut (`?q=crème`, ou `""`). */
+/** Recherche → chaîne de requête, sans les valeurs par défaut (`?q=crème&page=2`, ou `""`). */
 export function toQueryString(search: ProductSearch): string {
   const params = new URLSearchParams();
   if (search.q) params.set("q", search.q);
   if (search.sort !== "relevance") params.set("sort", search.sort);
+  if (search.page !== 1) params.set("page", String(search.page));
+  if (search.size !== DEFAULT_PAGE_SIZE) params.set("size", String(search.size));
   return params.size > 0 ? `?${params}` : "";
+}
+
+/**
+ * Applique une modification à la recherche, avec la règle de la maquette 02 : changer le
+ * texte, le tri ou la taille de page ramène à la page 1 (la page 7 d'une autre recherche n'a
+ * pas de sens). Seul un changement de page explicite conserve les autres critères.
+ */
+export function nextSearch(current: ProductSearch, patch: Partial<ProductSearch>): ProductSearch {
+  const resetsPage = patch.q !== undefined || patch.sort !== undefined || patch.size !== undefined;
+  return { ...current, ...patch, page: patch.page ?? (resetsPage ? 1 : current.page) };
 }
 
 

@@ -24,7 +24,7 @@ services:
     build:
       context: ..
       dockerfile: docker/keycloak/Dockerfile
-    image: atelier-socle/keycloak:secure
+    image: atelier-socle/keycloak:full
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
@@ -52,7 +52,7 @@ services:
   backend:
     build:
       context: ../backend
-    image: atelier-socle/backend:secure
+    image: atelier-socle/backend:full
     environment:
       # `iss` attendu dans les jetons (adresse publique)…
       KEYCLOAK_ISSUER_URI: *kc-public
@@ -68,7 +68,7 @@ services:
   frontend:
     build:
       context: ../frontend
-    image: atelier-socle/frontend:secure
+    image: atelier-socle/frontend:full
     environment:
       API_URL: http://backend:6080
       # Auth.js

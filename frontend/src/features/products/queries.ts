@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { ApiError, getProduct, searchProducts } from "@/lib/api-client";
-import type { Product } from "@/types";
+import type { Product, ProductPage } from "@/types";
 import type { ProductSearch } from "./search-params";
 
 /**
@@ -22,8 +22,18 @@ import type { ProductSearch } from "./search-params";
  * demandent le même produit, l'API n'est appelée qu'une fois.
  */
 
-export function searchProductsForUser(search: ProductSearch): Promise<Product[]> {
-  return searchProducts({ q: search.q || undefined, sort: search.sort === "relevance" ? undefined : search.sort });
+export function searchProductsForUser(search: ProductSearch): Promise<ProductPage> {
+  return searchProducts(toApiParams(search));
+}
+
+/** Recherche de l'écran → paramètres de l'API (valeurs par défaut omises). */
+export function toApiParams(search: ProductSearch) {
+  return {
+    q: search.q || undefined,
+    sort: search.sort === "relevance" ? undefined : search.sort,
+    page: search.page,
+    size: search.size,
+  };
 }
 
 /**

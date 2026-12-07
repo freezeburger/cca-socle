@@ -1,7 +1,7 @@
 import "server-only";
 
 import { z } from "zod";
-import { productListSchema, productSchema, type Product } from "@/types/product";
+import { productPageSchema, productSchema, type Product, type ProductPage } from "@/types/product";
 import { getAccessToken } from "@/lib/auth/access-token";
 
 /**
@@ -47,7 +47,7 @@ export class ApiError extends Error {
  * Appel générique : construit l'URL, envoie la requête, vérifie le statut puis valide le
  * corps JSON avec le schéma Zod fourni.
  */
-async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, schema: z.ZodType<T>, init?: ApiInit): Promise<T> {
   const response = await authorizedFetch(path, {
     ...init,
     headers: { Accept: "application/json", ...init?.headers },
@@ -62,9 +62,17 @@ async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit
   return schema.parse(await response.json());
 }
 
-/** `fetch` vers l'API avec le jeton de l'utilisateur courant. */
-async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const accessToken = await getAccessToken();
+/**
+ * `fetch` vers l'API avec le jeton de l'utilisateur courant.
+ *
+ * `init.accessToken` : jeton fourni explicitement. Sert au Page Router
+ * (`getServerSideProps`), où `headers()` de l'App Router n'existe pas ; partout ailleurs, le
+ * jeton est lu automatiquement dans le cookie de session.
+ */
+type ApiInit = RequestInit & { accessToken?: string | null };
+
+async function authorizedFetch(path: string, { accessToken: given, ...init }: ApiInit = {}): Promise<Response> {
+  const accessToken = given === undefined ? await getAccessToken() : given;
   if (!accessToken) {
     throw new ApiError(401, `${init.method ?? "GET"} ${path} → pas de session`);
   }
@@ -74,13 +82,18 @@ async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Re
   });
 }
 
-/** Recherche de produits : `GET /api/products?q=&sort=`. */
-export function searchProducts(params: { q?: string; sort?: string } = {}): Promise<Product[]> {
+/** Recherche paginée : `GET /api/products?q=&sort=&page=&size=` (branche full). */
+export function searchProducts(
+  params: { q?: string; sort?: string; page?: number; size?: number } = {},
+  options: { accessToken?: string | null } = {},
+): Promise<ProductPage> {
   const query = new URLSearchParams();
   if (params.q) query.set("q", params.q);
   if (params.sort) query.set("sort", params.sort);
+  if (params.page) query.set("page", String(params.page));
+  if (params.size) query.set("size", String(params.size));
   const suffix = query.size > 0 ? `?${query}` : "";
-  return request(`/api/products${suffix}`, productListSchema);
+  return request(`/api/products${suffix}`, productPageSchema, options);
 }
 
 /** Détail d'un produit : `GET /api/products/{id}`. Lève `ApiError` (404) s'il n'existe pas. */

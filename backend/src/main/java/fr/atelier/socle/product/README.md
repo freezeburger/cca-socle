@@ -40,6 +40,7 @@ Hors de ce dossier, mais indispensables :
 | Élément | Rôle |
 |---|---|
 | [common/ApiExceptionHandler.java](../common/ApiExceptionHandler.java) | Format commun des erreurs ; en cas de validation, ajoute `errors` : un message par champ. |
+| [common/PageResponse.java](../common/PageResponse.java) | Forme JSON d'une page de résultats (`content`, `page` à partir de 1, `size`, `totalElements`, `totalPages`). |
 | [db/migration/V1__create_product_table.sql](../../../../../resources/db/migration/V1__create_product_table.sql) | Crée la table `product` (Flyway). |
 | [db/migration/V2__seed_products.sql](../../../../../resources/db/migration/V2__seed_products.sql) | Insère les 194 produits de session 1. |
 | [application.yml](../../../../../resources/application.yml) | Port 6080, base H2, `ddl-auto: validate`. |
@@ -49,13 +50,22 @@ Hors de ce dossier, mais indispensables :
 
 | Méthode et URL | Maquette | Succès | Erreurs |
 |---|---|---|---|
-| `GET /api/products?q=&sort=` | 02 Recherche | 200 + liste (vide si aucun résultat) | — |
+| `GET /api/products?q=&sort=&page=&size=` | 02 Recherche | 200 + page de résultats (`PageResponse`) | 400 (`page` < 1, `size` hors 1–100) |
 | `GET /api/products/{id}` | 03 Détail | 200 + produit | 404 |
 | `POST /api/products` | Création | 201 + en-tête `Location` | 400 (champs invalides) |
 | `PUT /api/products/{id}` | 04 Modification | 200 + produit modifié | 400, 404 |
 | `DELETE /api/products/{id}` | — | 204 (sans corps) | 404 |
 
 Valeurs de `sort` : `relevance` (défaut), `title,asc`, `title,desc`, `price,asc`, `price,desc`.
+Pagination : `page` commence à **1** (défaut 1), `size` vaut 20 par défaut, 100 au plus.
+
+```bash
+curl -s "http://localhost:6080/api/products?q=mascara&page=1&size=10" -H "Authorization: Bearer $TOKEN"
+# {"content":[…],"page":1,"size":10,"totalElements":3,"totalPages":1}
+```
+
+Pourquoi un `PageResponse` maison plutôt que le `Page` de Spring Data ? Voir l'en-tête de
+[PageResponse.java](../common/PageResponse.java) : contrat stable, minimal, numéroté comme l'écran.
 
 ## Deux trajets commentés
 

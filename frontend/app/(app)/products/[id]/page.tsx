@@ -103,7 +103,7 @@ async function ProductDetail({ params, searchParams }: PageProps<"/products/[id]
         </div>
       </AppStack>
 
-      <SavedToast show={query.saved === "1"} />
+      <SavedToast show={query.saved === "1"} productId={product.id} productTitle={product.title} />
     </>
   );
 }

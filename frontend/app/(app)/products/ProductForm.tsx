@@ -20,6 +20,7 @@ import {
   type ProductFormState,
   type ProductFormValues,
 } from "@/features/products/product-form";
+import { notify } from "@/features/notifications/store";
 import { useUnsavedChangesGuard } from "@/features/products/useUnsavedChangesGuard";
 
 export interface ProductFormProps {
@@ -67,6 +68,10 @@ export function ProductForm({ action, initialValues, submitLabel, cancelHref }: 
   // (ou de clavier) sait immédiatement que l'envoi a échoué et pourquoi.
   useEffect(() => {
     if (state.errors || state.message) summaryRef.current?.focus();
+    // Branche full : l'échec est aussi publié dans l'historique des notifications (maquette 05).
+    if (state.message) {
+      notify({ level: "error", title: "Échec de l'enregistrement", message: state.message });
+    }
   }, [state]);
 
   const validation = validateProductForm(values);

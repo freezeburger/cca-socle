@@ -1,0 +1,7 @@
+# Contexte envoyé au build Docker : uniquement pom.xml et src/ sont utiles.
+target/
+.mvn/wrapper/maven-wrapper.jar
+.idea/
+.vscode/
+*.iml
+.git

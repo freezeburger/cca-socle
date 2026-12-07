@@ -1,0 +1,14 @@
+# Contexte envoyé au build Docker. Les dépendances sont installées DANS l'image (npm ci) :
+# on n'envoie surtout pas le node_modules de la machine (binaires Windows/macOS incompatibles).
+node_modules
+.next
+out
+*.tsbuildinfo
+next-env.d.ts
+# Les variables locales ne doivent jamais finir dans une image.
+.env
+.env.*
+!.env.example
+Dockerfile
+.dockerignore
+.git

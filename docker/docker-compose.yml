@@ -1,0 +1,37 @@
+# Orchestration locale : backend Spring Boot + frontend Next.js.
+#
+#   docker compose -f docker/docker-compose.yml up --build
+#
+# puis http://localhost:6030 (application) et http://localhost:6080/api/products (API).
+# Aucune installation de Node ni de Java n'est nécessaire sur le poste.
+
+name: atelier-socle
+
+services:
+  backend:
+    build:
+      context: ../backend
+    image: atelier-socle/backend:minimalist
+    ports:
+      # Publié pour la démonstration `curl` ; le frontend, lui, passe par le réseau interne.
+      - "6080:6080"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ../frontend
+    image: atelier-socle/frontend:minimalist
+    environment:
+      # Nom du service Compose = nom d'hôte sur le réseau interne. Cette adresse n'est
+      # utilisée que par le serveur Next.js : le navigateur ne la voit jamais.
+      API_URL: http://backend:6080
+    ports:
+      - "6030:6030"
+    depends_on:
+      # Le frontend démarre quand le backend est « sain » (HEALTHCHECK de son Dockerfile).
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+# Pas de réseau déclaré : Compose crée un réseau commun « atelier-socle_default » où chaque
+# service est joignable par son nom.

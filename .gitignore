@@ -1,0 +1,32 @@
+# Documents du formateur : jamais versionnés
+/PROMPT.md
+/WORKPLAN.md
+/NOTES-FORMATEUR.md
+
+# Dépendances et builds
+node_modules/
+dist/
+dist-ssr/
+.next/
+out/
+target/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environnement
+.env
+.env.*
+!.env.example
+
+# Journaux
+*.log
+npm-debug.log*
+
+# Éditeurs / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.iml
+.DS_Store
+Thumbs.db

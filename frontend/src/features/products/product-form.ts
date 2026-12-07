@@ -33,13 +33,15 @@ export const productFormSchema = z.object({
     .string()
     .trim()
     .min(1, "Le prix est obligatoire.")
+    // Décimales comptées sur le TEXTE saisi, pas sur le nombre : en virgule flottante,
+    // 19.99 * 100 vaut 1998.9999999999998, un test arithmétique refuserait « 19,99 ».
+    .refine((input) => !/[.,]\d{3,}\s*$/.test(input), "Le prix accepte au plus 2 décimales.")
     .transform(parseFrenchPrice)
     .pipe(
       z
         .number({ error: "Le prix doit être un nombre (exemple : 24,90)." })
         .refine((value) => !Number.isNaN(value), "Le prix doit être un nombre (exemple : 24,90).")
-        .refine((value) => value >= 0, "Le prix doit être supérieur ou égal à 0.")
-        .refine((value) => Math.round(value * 100) === value * 100, "Le prix accepte au plus 2 décimales."),
+        .refine((value) => value >= 0, "Le prix doit être supérieur ou égal à 0."),
     ),
   description: z
     .string()

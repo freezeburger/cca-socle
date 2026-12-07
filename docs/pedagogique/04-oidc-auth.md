@@ -1,6 +1,6 @@
 # 04 — Authentification OIDC : Keycloak, Auth.js et Spring Security
 
-Branche : `secure`. Prérequis : 02 (concepts Next.js), 03 (Server Actions).
+Branche : `secure`. Prérequis : [02](02-nextjs-concepts-fondamentaux.md) (concepts Next.js, Server Actions, proxy).
 
 ## Objectifs
 

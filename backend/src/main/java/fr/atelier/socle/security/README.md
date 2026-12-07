@@ -38,7 +38,7 @@ Toutes ces valeurs sont dans `application.yml` (variables `KEYCLOAK_ISSUER_URI`,
 | `POST`, `PUT`, `DELETE /api/products/**` | rôle `product-editor` |
 | tout le reste | refusé (`denyAll`) |
 
-## Le piège de l'adresse de Keycloak en Docker
+## Point d'attention : l'adresse de Keycloak en Docker
 
 Le jeton contient `iss = http://localhost:6090/realms/atelier` (l'adresse vue par le
 navigateur). Depuis le conteneur backend, `localhost` désigne le backend lui-même. D'où deux

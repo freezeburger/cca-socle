@@ -9,7 +9,11 @@ import { useEffect, useRef, useState } from "react";
 
 export interface AppSearchFieldProps {
   label?: string;
-  /** Valeur de départ (par exemple le paramètre `q` lu dans l'URL). */
+  /**
+   * Valeur de départ (par exemple le paramètre `q` lu dans l'URL). Si elle change ensuite
+   * (bouton « Réinitialiser », retour arrière du navigateur), le champ s'aligne dessus, sauf
+   * pendant la saisie.
+   */
   initialValue?: string;
   /** Appelé avec le terme à rechercher (chaîne vide = tout afficher). */
   onSearch: (term: string) => void;
@@ -36,6 +40,17 @@ export function AppSearchField({
   minLength = 2,
 }: AppSearchFieldProps) {
   const [value, setValue] = useState(initialValue);
+  const [focused, setFocused] = useState(false);
+
+  // Synchronisation avec une valeur imposée de l'extérieur, calculée PENDANT le rendu (motif
+  // « ajuster l'état quand une prop change » de la documentation React, sans useEffect).
+  // Pendant la saisie on ne touche à rien : l'URL est en retard de quelques millisecondes sur
+  // le clavier, l'appliquer effacerait les dernières lettres tapées.
+  const [syncedValue, setSyncedValue] = useState(initialValue);
+  if (initialValue !== syncedValue) {
+    setSyncedValue(initialValue);
+    if (!focused && initialValue !== value.trim()) setValue(initialValue);
+  }
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Dernière fonction reçue, sans relancer l'effet à chaque rendu du parent.
   const onSearchRef = useRef(onSearch);
@@ -63,6 +78,8 @@ export function AppSearchField({
       type="search"
       label={label}
       value={value}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       onChange={(event) => {
         setValue(event.target.value);
         schedule(event.target.value);

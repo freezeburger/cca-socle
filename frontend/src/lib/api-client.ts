@@ -70,3 +70,47 @@ export function searchProducts(params: { q?: string; sort?: string } = {}): Prom
 export function getProduct(id: number): Promise<Product> {
   return request(`/api/products/${id}`, productSchema);
 }
+
+/** Données envoyées en création et en modification (même forme que `ProductInput` côté Java). */
+export interface ProductPayload {
+  title: string;
+  description: string;
+  price: number;
+  thumbnail: string;
+}
+
+/** Création : `POST /api/products`. Lève `ApiError` (400) si le backend refuse les données. */
+export function createProduct(payload: ProductPayload): Promise<Product> {
+  return request("/api/products", productSchema, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Modification : `PUT /api/products/{id}`. Lève `ApiError` (400 ou 404). */
+export function updateProduct(id: number, payload: ProductPayload): Promise<Product> {
+  return request(`/api/products/${id}`, productSchema, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Suppression : `DELETE /api/products/{id}` (réponse 204 sans corps). */
+export async function deleteProduct(id: number): Promise<void> {
+  const response = await fetch(`${apiUrl()}/api/products/${id}`, { method: "DELETE" });
+  if (!response.ok) {
+    throw new ApiError(response.status, `DELETE /api/products/${id} → ${response.status}`);
+  }
+}
+
+/**
+ * Erreurs par champ renvoyées par Spring en cas de 400 (`errors: { title: "…" }`), si présentes.
+ * Le formulaire les affiche directement sous les champs concernés (maquette 04).
+ */
+export function fieldErrorsOf(error: unknown): Record<string, string> | undefined {
+  if (!(error instanceof ApiError) || error.status !== 400) return undefined;
+  const parsed = z.object({ errors: z.record(z.string(), z.string()) }).safeParse(error.problem);
+  return parsed.success ? parsed.data.errors : undefined;
+}

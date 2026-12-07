@@ -1,0 +1,35 @@
+server:
+  port: 6080
+
+spring:
+  application:
+    name: socle-backend
+  datasource:
+    # Base en mémoire, recréée à chaque démarrage : Flyway rejoue V1 puis V2.
+    # MODE=PostgreSQL limite les écarts de syntaxe pour une future bascule vers PostgreSQL.
+    url: jdbc:h2:mem:products;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      # Le schéma appartient à Flyway ; Hibernate se contente de vérifier qu'il correspond aux entités.
+      ddl-auto: validate
+    # Pas de session JPA ouverte pendant le rendu de la réponse : les accès base restent dans les services.
+    open-in-view: false
+  mvc:
+    problemdetails:
+      enabled: true
+  h2:
+    console:
+      enabled: false
+
+---
+# Profil de développement : console H2 sur http://localhost:6080/h2-console
+# (JDBC URL : jdbc:h2:mem:products, utilisateur : sa, sans mot de passe).
+spring:
+  config:
+    activate:
+      on-profile: dev
+  h2:
+    console:
+      enabled: true

@@ -1,0 +1,91 @@
+package fr.atelier.socle.product;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Tests de l'API de bout en bout : vraie base H2 migrée par Flyway, vraie configuration Spring.
+ * <p>
+ * {@code @SpringBootTest} démarre toute l'application ; {@code @AutoConfigureMockMvc} fournit
+ * {@link MockMvc}, qui envoie des requêtes HTTP simulées aux contrôleurs sans ouvrir de port
+ * réseau : rapide, et proche de ce que reçoit réellement l'API.
+ * <p>
+ * Lancement : {@code ./mvnw test}.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class ProductApiTests {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    /** Les deux migrations sont appliquées et les 194 produits du jeu initial sont présents. */
+    @Test
+    void flywayAppliesSchemaAndSeed() {
+        // Flyway ajoute aussi une ligne technique sans numéro de version : on ne garde que les migrations.
+        assertThat(jdbc.queryForList(
+                "select version from flyway_schema_history where success and version is not null order by installed_rank",
+                String.class))
+                .containsExactly("1", "2");
+        // Filtre sur les id du jeu initial : un autre test peut avoir créé un produit avant celui-ci.
+        assertThat(jdbc.queryForObject("select count(*) from product where id <= 194", Integer.class)).isEqualTo(194);
+    }
+
+    /** Recherche (maquette 02) : filtre sur le texte et tri par prix. */
+    @Test
+    void searchFiltersAndSorts() throws Exception {
+        mvc.perform(get("/api/products").param("q", "mascara").param("sort", "price,asc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("Essence Mascara Lash Princess"));
+    }
+
+    /** Produit inexistant (maquette 03) : 404 au format Problem Details. */
+    @Test
+    void unknownProductReturnsProblemDetails404() throws Exception {
+        mvc.perform(get("/api/products/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Produit introuvable"));
+    }
+
+    /** Règles de la maquette 04 : chaque champ invalide a son message dans {@code errors}. */
+    @Test
+    void invalidInputReturnsFieldErrors() throws Exception {
+        mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"  ab  ","description":"trop court","price":-4.9,"thumbnail":"http://x"}
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.title").exists())
+                .andExpect(jsonPath("$.errors.price").value("Le prix doit être supérieur ou égal à 0."))
+                .andExpect(jsonPath("$.errors.thumbnail").exists());
+    }
+
+    /** Création : 201, en-tête Location, espaces superflus retirés avant enregistrement. */
+    @Test
+    void createReturns201WithLocation() throws Exception {
+        mvc.perform(post("/api/products").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"title":"  Crème mains réparatrice  ","description":"Nourrit et protège les mains très sèches.","price":9.5,"thumbnail":"https://cdn.example.com/creme.png"}
+                        """))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", endsWith("/api/products/195")))
+                .andExpect(jsonPath("$.title").value("Crème mains réparatrice"));
+        mvc.perform(get("/api/products").param("q", "réparatrice"))
+                .andExpect(jsonPath("$", hasSize(1)));
+    }
+}

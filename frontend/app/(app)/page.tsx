@@ -1,13 +1,19 @@
+import { AppButton, AppPageHeader } from "@/design-system";
+
 /**
- * Page d'accueil (`/`), reprise de `MainPage` (session 1).
+ * Page d'accueil (`/`), héritière de `MainPage` (session 1).
  *
- * Aucune donnée, aucune interactivité : Server Component entièrement prérendu au build.
- * Le navigateur reçoit du HTML prêt à afficher, sans JavaScript propre à cette page.
+ * Aucune donnée, aucun état : Server Component entièrement prérendu au build. Le navigateur
+ * reçoit du HTML prêt à afficher.
  */
 export default function HomePage() {
   return (
-    <main>
-      <p>This is the main content of the app.</p>
-    </main>
+    <>
+      <AppPageHeader
+        title="Bienvenue dans l'atelier"
+        subtitle="Socle Next.js / Spring Boot : catalogue de produits, du serveur à l'écran."
+      />
+      <AppButton href="/products">Voir les produits</AppButton>
+    </>
   );
 }

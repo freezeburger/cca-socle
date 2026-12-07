@@ -1,52 +1,39 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { AppPageHeader, AppStateView } from "@/design-system";
 import { searchProducts } from "@/lib/api-client";
+import { ProductTable } from "./ProductTable";
 
 export const metadata: Metadata = { title: "Liste" };
 
 /**
- * Page liste des produits (`/products`), reprise de `ProductPage` (session 1).
+ * Page liste des produits (`/products`, maquette 02), héritière de `ProductPage` (session 1).
  *
  * Changement majeur par rapport à la session 1 : plus de bouton « Load Products Data » ni de
  * `useEffect`. La page est un Server Component : la liste est récupérée sur le serveur, auprès
- * de l'API Spring Boot, et le navigateur reçoit directement le HTML de la liste.
+ * de l'API Spring Boot, et le navigateur reçoit directement le HTML du tableau.
  *
  * Structure en deux parties :
- * - le titre est statique : il fait partie de la coquille prérendue au build ;
- * - la liste dépend de l'API : elle est rendue dans un <Suspense>, envoyée en streaming dès
- *   qu'elle est prête, avec un texte d'attente entre-temps.
+ * - l'en-tête est statique : il fait partie de la coquille prérendue au build ;
+ * - le tableau dépend de l'API : il est rendu dans un <Suspense>, envoyé en streaming dès
+ *   qu'il est prêt, avec des lignes « squelettes » entre-temps.
  */
 export default function ProductsPage() {
   return (
-    <main>
-      <p>This is the ProductPage content of the app.</p>
-      <h1>Product List</h1>
-      <Suspense fallback={<p>Chargement des produits…</p>}>
-        <ProductList />
+    <>
+      <AppPageHeader title="Produits" subtitle="Recherchez un produit du catalogue puis consultez ou modifiez sa fiche." />
+      <Suspense fallback={<AppStateView state="loading" lines={8} label="Chargement des produits" />}>
+        <ProductResults />
       </Suspense>
-    </main>
+    </>
   );
 }
 
 /**
- * Composant serveur asynchrone : il peut faire `await` directement dans son rendu,
- * ce qu'un composant client ne peut pas faire.
+ * Composant serveur asynchrone : il peut faire `await` directement dans son rendu, ce qu'un
+ * composant client ne peut pas faire. Les données sont ensuite passées au tableau (client).
  */
-async function ProductList() {
+async function ProductResults() {
   const products = await searchProducts();
-
-  return (
-    <ul>
-      {products.map((product) => (
-        <li key={product.id}>
-          <h2>{product.title}</h2>
-          <p>{product.description}</p>
-          <p>Price: {product.price} €</p>
-          {/* Image simple ; next/image arrivera avec le design system. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={product.thumbnail} alt={product.title} width={120} />
-        </li>
-      ))}
-    </ul>
-  );
+  return <ProductTable products={products} />;
 }

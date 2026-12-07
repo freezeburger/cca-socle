@@ -1,0 +1,72 @@
+import "server-only";
+
+import { z } from "zod";
+import { productListSchema, productSchema, type Product } from "@/types/product";
+
+/**
+ * Client HTTP de l'API Spring Boot — utilisable UNIQUEMENT côté serveur.
+ *
+ * `import "server-only"` fait échouer le build si un Client Component importe ce fichier,
+ * même indirectement. C'est la garantie que :
+ *  - l'adresse du backend (`API_URL`) n'est jamais envoyée au navigateur ;
+ *  - plus tard (branche secure), le jeton d'accès ajouté ici ne quitte jamais le serveur.
+ *
+ * Tous les appels passent par ce fichier : Server Components, Server Actions et Route
+ * Handlers. C'est l'équivalent de l'« interceptor » HTTP d'Angular ou d'une instance Axios
+ * configurée, en version minimale.
+ */
+
+/** Adresse du backend : http://localhost:6080 en local, http://backend:6080 dans Docker. */
+function apiUrl(): string {
+  const url = process.env.API_URL;
+  if (!url) {
+    throw new Error("La variable d'environnement API_URL n'est pas définie (voir .env.example).");
+  }
+  return url;
+}
+
+/** Erreur HTTP renvoyée par l'API, avec son statut (404, 400, 500…). */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    /** Corps Problem Details renvoyé par Spring (title, detail, errors…), s'il existe. */
+    public readonly problem?: unknown,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/**
+ * Appel générique : construit l'URL, envoie la requête, vérifie le statut puis valide le
+ * corps JSON avec le schéma Zod fourni.
+ */
+async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${apiUrl()}${path}`, {
+    ...init,
+    headers: { Accept: "application/json", ...init?.headers },
+  });
+
+  if (!response.ok) {
+    // Spring renvoie ses erreurs au format Problem Details (application/problem+json).
+    const problem = await response.json().catch(() => undefined);
+    throw new ApiError(response.status, `${init?.method ?? "GET"} ${path} → ${response.status}`, problem);
+  }
+
+  return schema.parse(await response.json());
+}
+
+/** Recherche de produits : `GET /api/products?q=&sort=`. */
+export function searchProducts(params: { q?: string; sort?: string } = {}): Promise<Product[]> {
+  const query = new URLSearchParams();
+  if (params.q) query.set("q", params.q);
+  if (params.sort) query.set("sort", params.sort);
+  const suffix = query.size > 0 ? `?${query}` : "";
+  return request(`/api/products${suffix}`, productListSchema);
+}
+
+/** Détail d'un produit : `GET /api/products/{id}`. Lève `ApiError` (404) s'il n'existe pas. */
+export function getProduct(id: number): Promise<Product> {
+  return request(`/api/products/${id}`, productSchema);
+}
